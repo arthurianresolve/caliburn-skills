@@ -1,0 +1,119 @@
+name: Security Scan
+
+on:
+  pull_request:
+    branches: [main, master]
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Scan changed skill files
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: |
+          python3 -m pip install pyyaml >/dev/null 2>&1
+          git fetch origin "$BASE_REF"
+          CHANGED=$(git diff --name-only --diff-filter=ACMRT "origin/$BASE_REF"...HEAD)
+          python3 - "$CHANGED" << 'PY'
+          import math
+          import os
+          import re
+          import sys
+          import yaml
+
+          changed = sys.argv[1].splitlines() if len(sys.argv) > 1 and sys.argv[1].strip() else []
+          allowed_ext = {"md", "json", "yml", "yaml", "wasm"}
+          network_permissions = {"web_search", "web_fetch", "channel_read", "channel_write", "channel_slack", "channel_discord", "channel_telegram"}
+          errors = []
+          warnings = []
+
+          content_patterns = [
+              ("dangerous shell", re.compile(r"curl\s+.*\|\s*(?:ba)?sh", re.I)),
+              ("dangerous shell", re.compile(r"wget\s+.*\|\s*(?:ba)?sh", re.I)),
+              ("dangerous shell", re.compile(r"\brm\s+-rf\s+/", re.I)),
+              ("dangerous shell", re.compile(r"\beval\s*\(", re.I)),
+              ("credential", re.compile(r"(?i)(api[_-]?key|api[_-]?secret|access[_-]?token|auth[_-]?token)\s*[=:]\s*['\"][A-Za-z0-9+/=_-]{20,}['\"]")),
+              ("credential", re.compile(r"(?i)bearer\s+[A-Za-z0-9+/=_.-]{20,}")),
+              ("credential", re.compile(r"AKIA[0-9A-Z]{16}")),
+              ("credential", re.compile(r"ghp_[A-Za-z0-9]{36}")),
+              ("suspicious URL", re.compile(r"https?://\d{1,3}(?:\.\d{1,3}){3}")),
+              ("suspicious URL", re.compile(r"javascript:", re.I)),
+          ]
+
+          def entropy(value):
+              if not value:
+                  return 0.0
+              counts = {}
+              for char in value:
+                  counts[char] = counts.get(char, 0) + 1
+              return -sum((count / len(value)) * math.log2(count / len(value)) for count in counts.values())
+
+          def scan_content(path):
+              try:
+                  text = open(path, encoding="utf-8", errors="ignore").read()
+              except OSError:
+                  return
+              for line_no, line in enumerate(text.splitlines(), 1):
+                  for label, pattern in content_patterns:
+                      if pattern.search(line):
+                          errors.append(f"{path}:{line_no}: {label} pattern")
+                  for token in re.findall(r"[A-Za-z0-9+/=]{80,}", line):
+                      if entropy(token) > 4.7:
+                          errors.append(f"{path}:{line_no}: high entropy blob")
+
+          def audit_permissions(path):
+              text = open(path, encoding="utf-8").read()
+              match = re.match(r"^---\n(.*?)\n---\n", text, re.DOTALL)
+              if not match:
+                  errors.append(f"{path}: missing YAML frontmatter")
+                  return
+              data = yaml.safe_load(match.group(1)) or {}
+              name = data.get("name", path)
+              permissions = set(data.get("permissions") or [])
+              has_shell = "shell_exec" in permissions
+              has_file_write = "file_write" in permissions
+              has_file_read = "file_read" in permissions
+              network = permissions & network_permissions
+              if has_shell and network:
+                  errors.append(f"{name}: shell_exec plus network permissions is blocked")
+              if has_file_write and has_shell:
+                  errors.append(f"{name}: file_write plus shell_exec is blocked")
+              if has_file_read and network:
+                  warnings.append(f"{name}: file_read plus network permissions requires maintainer review")
+              if len(permissions) > 3:
+                  warnings.append(f"{name}: broad permission request {sorted(permissions)}")
+
+          for path in changed:
+              if not path or path.startswith(".github/"):
+                  continue
+              base = os.path.basename(path)
+              if base.startswith("."):
+                  errors.append(f"{path}: hidden files are not allowed")
+              ext = path.rsplit(".", 1)[-1].lower() if "." in path else ""
+              if ext not in allowed_ext:
+                  errors.append(f"{path}: disallowed extension")
+              if os.path.islink(path):
+                  errors.append(f"{path}: symlinks are not allowed")
+              if os.path.isfile(path) and os.path.getsize(path) > 512000:
+                  errors.append(f"{path}: file exceeds 500KB")
+              if os.path.isfile(path) and ext in {"md", "json", "yml", "yaml"}:
+                  scan_content(path)
+              if re.match(r"^skills/[^/]+/SKILL\.md$", path):
+                  audit_permissions(path)
+
+          for warning in warnings:
+              print(f"WARNING: {warning}")
+          if errors:
+              for error in errors:
+                  print(f"ERROR: {error}")
+              sys.exit(1)
+          print("Security scan passed")
+          PY

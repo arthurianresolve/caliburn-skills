@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "skills": [
+    {
+      "name": "caliburn-diagnose",
+      "version": "0.1.0",
+      "author": "arthurianresolve",
+      "description": "Caliburn-native root-cause diagnosis workflow for bugs, flaky tests, crashes, and regressions.",
+      "category": "coding",
+      "tags": ["Official", "Featured"],
+      "downloads": 0,
+      "stars": 0
+    },
+    {
+      "name": "caliburn-tdd",
+      "version": "0.1.0",
+      "author": "arthurianresolve",
+      "description": "Vertical-slice test-first workflow for Caliburn features, fixes, and regression coverage.",
+      "category": "coding",
+      "tags": ["Official", "Featured"],
+      "downloads": 0,
+      "stars": 0
+    },
+    {
+      "name": "caliburn-simplify-review",
+      "version": "0.1.0",
+      "author": "arthurianresolve",
+      "description": "Caliburn-specific simplify preflight for architecture fit, reuse, known pitfalls, and avoidable complexity.",
+      "category": "coding",
+      "tags": ["Official"],
+      "downloads": 0,
+      "stars": 0
+    }
+  ]
+}

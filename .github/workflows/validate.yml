@@ -1,0 +1,120 @@
+name: Validate Skills
+
+on:
+  pull_request:
+    paths:
+      - "skills/**"
+      - "registry.json"
+      - ".github/workflows/validate.yml"
+  push:
+    branches: [main, master]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate registry JSON
+        run: python3 -c "import json; json.load(open('registry.json', encoding='utf-8'))"
+
+      - name: Validate skill frontmatter and registry sync
+        run: |
+          python3 -m pip install pyyaml >/dev/null 2>&1
+          python3 << 'PY'
+          import json
+          import os
+          import re
+          import sys
+          import yaml
+
+          valid_categories = {
+              "agents", "coding", "research", "writing", "chat",
+              "security", "data", "devops", "tools",
+          }
+          valid_licenses = {
+              "MIT", "Apache-2.0", "CC-BY-4.0", "CC-BY-SA-4.0",
+              "CC0-1.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "Unlicense",
+          }
+          required = ["name", "description", "version", "author", "license", "category", "tags", "permissions"]
+          name_re = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$")
+          semver_re = re.compile(r"^\d+\.\d+\.\d+(?:-[A-Za-z0-9.]+)?$")
+          errors = []
+
+          with open("registry.json", encoding="utf-8") as f:
+              registry = json.load(f)
+          registry_entries = registry.get("skills")
+          if not isinstance(registry_entries, list):
+              errors.append("registry.json must contain a skills array")
+              registry_entries = []
+
+          registry_names = set()
+          for entry in registry_entries:
+              name = entry.get("name")
+              if not name:
+                  errors.append("registry entry missing name")
+                  continue
+              if name in registry_names:
+                  errors.append(f"duplicate registry entry: {name}")
+              registry_names.add(name)
+              if not semver_re.match(str(entry.get("version", ""))):
+                  errors.append(f"{name}: registry version must be semver")
+              if entry.get("category") not in valid_categories:
+                  errors.append(f"{name}: invalid registry category {entry.get('category')!r}")
+
+          folder_names = set()
+          for folder in sorted(os.listdir("skills")) if os.path.isdir("skills") else []:
+              path = os.path.join("skills", folder)
+              if not os.path.isdir(path):
+                  continue
+              folder_names.add(folder)
+              skill_md = os.path.join(path, "SKILL.md")
+              readme = os.path.join(path, "README.md")
+              if not os.path.isfile(skill_md):
+                  errors.append(f"{folder}: missing SKILL.md")
+                  continue
+              if not os.path.getsize(skill_md):
+                  errors.append(f"{folder}: SKILL.md is empty")
+              if not os.path.isfile(readme):
+                  errors.append(f"{folder}: missing README.md")
+
+              text = open(skill_md, encoding="utf-8").read()
+              match = re.match(r"^---\n(.*?)\n---\n", text, re.DOTALL)
+              if not match:
+                  errors.append(f"{folder}: SKILL.md missing YAML frontmatter")
+                  continue
+              data = yaml.safe_load(match.group(1)) or {}
+              for field in required:
+                  if field not in data or data[field] in (None, ""):
+                      errors.append(f"{folder}: missing top-level {field}")
+              if data.get("name") != folder:
+                  errors.append(f"{folder}: frontmatter name must match folder")
+              if data.get("name") and not name_re.match(data["name"]):
+                  errors.append(f"{folder}: invalid skill name")
+              if data.get("description") and len(data["description"]) > 1024:
+                  errors.append(f"{folder}: description exceeds 1024 chars")
+              if data.get("version") and not semver_re.match(str(data["version"])):
+                  errors.append(f"{folder}: version must be semver")
+              if data.get("license") and data["license"] not in valid_licenses:
+                  errors.append(f"{folder}: invalid license {data['license']!r}")
+              if data.get("category") and data["category"] not in valid_categories:
+                  errors.append(f"{folder}: invalid category {data['category']!r}")
+              if not isinstance(data.get("tags"), list):
+                  errors.append(f"{folder}: tags must be a list")
+              if not isinstance(data.get("permissions"), list):
+                  errors.append(f"{folder}: permissions must be a list")
+
+          for name in sorted(registry_names - folder_names):
+              errors.append(f"registry contains {name}, but skills/{name}/ is missing")
+          for name in sorted(folder_names - registry_names):
+              errors.append(f"skills/{name}/ exists, but registry.json is missing it")
+
+          if errors:
+              for error in errors:
+                  print(f"ERROR: {error}")
+              sys.exit(1)
+          print(f"Validated {len(folder_names)} skills")
+          PY
