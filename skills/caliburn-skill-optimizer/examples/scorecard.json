@@ -1,0 +1,22 @@
+{
+  "skill": "example-skill",
+  "target_runtimes": ["codex-cli", "codex-app", "claude-code"],
+  "scores": {
+    "trigger_quality": 5,
+    "token_efficiency": 4,
+    "activation_probability": 5,
+    "cross_agent_compatibility": 4,
+    "context_cost": 5
+  },
+  "gates": {
+    "frontmatter": "pass",
+    "runtime_portability": "pass",
+    "rust_first_determinism": "pass",
+    "transcript_neutrality": "pass",
+    "permission_discipline": "pass",
+    "progressive_disclosure": "pass",
+    "validation_evidence": "pass"
+  },
+  "findings": [],
+  "validation": []
+}
