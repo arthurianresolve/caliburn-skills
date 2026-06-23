@@ -1,0 +1,4 @@
+interface:
+  display_name: "Caliburn Skill Optimizer"
+  short_description: "Optimize Codex and Claude skills"
+  default_prompt: "Use $caliburn-skill-optimizer to audit and improve this Codex or Claude Code skill."

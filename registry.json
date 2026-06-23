@@ -30,6 +30,16 @@
       "tags": ["Official"],
       "downloads": 0,
       "stars": 0
+    },
+    {
+      "name": "caliburn-skill-optimizer",
+      "version": "0.1.0",
+      "author": "arthurianresolve",
+      "description": "Caliburn-native optimizer for Codex, Codex CLI, Codex app, Codex IDE, and Claude Code skills.",
+      "category": "coding",
+      "tags": ["Official", "Experimental"],
+      "downloads": 0,
+      "stars": 0
     }
   ]
 }
