@@ -1,0 +1,4 @@
+interface:
+  display_name: "Caliburn Quality Governance"
+  short_description: "DO-178C quality and traceability workflow"
+  default_prompt: "Use $caliburn-quality-governance to align Caliburn quality docs, traceability artifacts, and verification evidence."

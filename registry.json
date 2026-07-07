@@ -40,6 +40,16 @@
       "tags": ["Official", "Experimental"],
       "downloads": 0,
       "stars": 0
+    },
+    {
+      "name": "caliburn-quality-governance",
+      "version": "0.1.0",
+      "author": "arthurianresolve",
+      "description": "Caliburn-native DO-178C quality governance workflow for assurance packs, traceability, lint gates, and evidence claims.",
+      "category": "coding",
+      "tags": ["Official", "Experimental"],
+      "downloads": 0,
+      "stars": 0
     }
   ]
 }
